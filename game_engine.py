@@ -21,12 +21,21 @@ class GameState:
 
 class GameEngine:
     def __init__(self):
+        import ctypes
+
         pygame.init()
         pygame.font.init()
-        
+
         try:
-            self.screen = pygame.display.set_mode((GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT))
+            self.screen = pygame.display.set_mode((GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT), pygame.RESIZABLE)
             pygame.display.set_caption(GameConfig.TITLE)
+            pygame.key.set_repeat(100, 50)
+
+            sfwnd = pygame.display.get_wm_info()['window']
+            user32 = ctypes.windll.user32
+            user32.SetForegroundWindow(sfwnd)
+            user32.SetActiveWindow(sfwnd)
+            pygame.event.set_grab(True)
         except Exception as e:
             print(f"创建游戏窗口失败: {e}")
             raise
@@ -178,48 +187,114 @@ class GameEngine:
             self.level_npcs.append(npc)
         
         print(f"关卡 {self.current_level.name} 已加载: {len(self.level_monsters)} 个怪物, {len(self.level_npcs)} 个NPC")
-    
-    def handle_events(self):
+
+    def _ensure_window_focus(self):
         try:
+            sfwnd = pygame.display.get_wm_info()['window']
+            user32 = ctypes.windll.user32
+            user32.SetForegroundWindow(sfwnd)
+            user32.SetActiveWindow(sfwnd)
+        except:
+            pass
+
+    def _wait_for_user_focus(self):
+        print("等待用户点击窗口以激活...")
+        sys.stdout.flush()
+
+        waiting = True
+        while waiting and self.running:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self.running = False
+                    waiting = False
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    print("检测到鼠标点击，正在激活窗口...")
+                    sys.stdout.flush()
+                    self._ensure_window_focus()
+                    waiting = False
+                elif event.type == pygame.KEYDOWN:
+                    print("检测到按键，正在激活窗口...")
+                    sys.stdout.flush()
+                    self._ensure_window_focus()
+                    waiting = False
+                elif event.type == pygame.ACTIVEEVENT:
+                    if event.gain == 1:
+                        print("窗口已激活！")
+                        sys.stdout.flush()
+                        waiting = False
+
+            pygame.display.flip()
+
+        pygame.event.clear()
+        print("开始游戏主循环...")
+        sys.stdout.flush()
+
+    def handle_events(self):
+        try:
+            event_count = 0
+            for event in pygame.event.get():
+                event_count += 1
+                if event.type == pygame.QUIT:
+                    self.running = False
                     return
-                
+
                 if event.type == pygame.KEYDOWN:
                     if self.debug_mode:
                         print(f"按键按下: {pygame.key.name(event.key)} (状态: {self.state})")
-                    
+
                     if self.state == GameState.MENU:
                         self._handle_menu_input(event.key)
-                    
+
                     elif self.state == GameState.PLAYING:
                         self._handle_playing_input(event.key)
-                    
+
                     elif self.state == GameState.PAUSED:
                         self._handle_paused_input(event.key)
-                    
+
                     elif self.state == GameState.TUTORIAL or self.state == GameState.DIALOGUE:
                         self._handle_dialogue_input(event.key)
-                    
+
                     elif self.state == GameState.INVENTORY:
                         self._handle_inventory_input(event.key)
-                    
+
                     elif self.state == GameState.SHOP:
                         self._handle_shop_input(event.key)
-                    
+
                     elif self.state == GameState.VICTORY or self.state == GameState.GAME_OVER:
                         self._handle_end_input(event.key)
-            
+
+            self._handle_keyboard_poll()
+
             if self.state == GameState.PLAYING:
                 self._handle_continuous_input()
             elif self.state == GameState.TUTORIAL or self.state == GameState.DIALOGUE:
                 self._handle_continuous_input()
-                
+
         except Exception as e:
             print(f"事件处理错误: {e}")
             import traceback
             traceback.print_exc()
+
+    def _handle_keyboard_poll(self):
+        pygame.event.pump()
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_RETURN] and self.state == GameState.MENU:
+            print("键盘轮询检测到 ENTER (菜单状态)")
+            self.initialize()
+        if keys[pygame.K_SPACE] or keys[pygame.K_RETURN]:
+            if self.state == GameState.TUTORIAL or self.state == GameState.DIALOGUE:
+                print("键盘轮询检测到空格/回车 (对话状态)")
+                self._advance_dialogue()
+        if keys[pygame.K_ESCAPE]:
+            if self.state == GameState.PLAYING:
+                print("键盘轮询检测到 ESC (暂停)")
+                self.state = GameState.PAUSED
+            elif self.state == GameState.PAUSED:
+                print("键盘轮询检测到 ESC (继续)")
+                self.state = GameState.PLAYING
+        if keys[pygame.K_F3]:
+            self.debug_mode = not self.debug_mode
+            print(f"键盘轮询检测到 F3 - 调试模式: {self.debug_mode}")
     
     def _handle_menu_input(self, key):
         if key == pygame.K_RETURN:
@@ -1031,7 +1106,9 @@ class GameEngine:
         print("=" * 50)
         print("按 Enter 开始游戏...")
         print("=" * 50)
-        
+
+        self._wait_for_user_focus()
+
         while self.running:
             try:
                 self.handle_events()
