@@ -213,6 +213,8 @@ class GameEngine:
             
             if self.state == GameState.PLAYING:
                 self._handle_continuous_input()
+            elif self.state == GameState.TUTORIAL or self.state == GameState.DIALOGUE:
+                self._handle_continuous_input()
                 
         except Exception as e:
             print(f"事件处理错误: {e}")
@@ -360,6 +362,7 @@ class GameEngine:
         self.current_dialogue_node = None
         self.current_dialogue = None
         self.state = GameState.PLAYING
+        self._handle_continuous_input()
         print("对话结束，切换到游戏状态")
     
     def _check_attack_collision(self):
