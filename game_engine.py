@@ -118,7 +118,6 @@ class GameEngine:
                 if self.state == GameState.MENU:
                     if event.key == pygame.K_RETURN:
                         self.initialize()
-                        self.state = GameState.PLAYING
                 
                 elif self.state == GameState.PLAYING:
                     if event.key == pygame.K_ESCAPE:
@@ -170,6 +169,12 @@ class GameEngine:
                         self.selected_skill_index = max(0, self.selected_skill_index - 1)
                     elif event.key == pygame.K_DOWN:
                         self.selected_skill_index = min(len(self.hero.skills) - 1, self.selected_skill_index + 1)
+                
+                elif self.state == GameState.SHOP:
+                    if event.key == pygame.K_ESCAPE:
+                        self.state = GameState.PLAYING
+                    elif event.key == pygame.K_SPACE or event.key == pygame.K_RETURN:
+                        self._advance_dialogue()
                 
                 elif self.state == GameState.VICTORY or self.state == GameState.GAME_OVER:
                     if event.key == pygame.K_RETURN:
@@ -336,7 +341,7 @@ class GameEngine:
     
     def _advance_dialogue(self):
         if not self.current_dialogue_node:
-            self.state = GameState.PLAYING if self.state != GameState.TUTORIAL else GameState.PLAYING
+            self.state = GameState.PLAYING
             return
         
         if self.current_dialogue_node.choices:
@@ -345,10 +350,8 @@ class GameEngine:
         if self.current_dialogue_node.next_node_id:
             self.current_dialogue_node = self.current_dialogue.get_node(self.current_dialogue_node.next_node_id)
         else:
-            if self.state == GameState.TUTORIAL:
-                self.state = GameState.PLAYING
-            else:
-                self.state = GameState.PLAYING
+            self.current_dialogue_node = None
+            self.state = GameState.PLAYING
     
     def update(self):
         if self.state == GameState.PLAYING:
