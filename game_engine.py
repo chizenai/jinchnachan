@@ -285,6 +285,12 @@ class GameEngine:
             if self.state == GameState.TUTORIAL or self.state == GameState.DIALOGUE:
                 print("键盘轮询检测到空格/回车 (对话状态)")
                 self._advance_dialogue()
+            elif self.state == GameState.PLAYING:
+                if not self.is_attacking:
+                    print("键盘轮询检测到空格 (攻击)")
+                    self.is_attacking = True
+                    self.attack_timer = 30
+                    self._check_attack_collision()
         if keys[pygame.K_ESCAPE]:
             if self.state == GameState.PLAYING:
                 print("键盘轮询检测到 ESC (暂停)")
@@ -292,9 +298,31 @@ class GameEngine:
             elif self.state == GameState.PAUSED:
                 print("键盘轮询检测到 ESC (继续)")
                 self.state = GameState.PLAYING
+        if keys[pygame.K_i] and self.state == GameState.PLAYING:
+            print("键盘轮询检测到 I (背包)")
+            self.state = GameState.INVENTORY
+        if keys[pygame.K_e] and self.state == GameState.PLAYING:
+            print("键盘轮询检测到 E (对话)")
+            self._check_npc_interaction()
         if keys[pygame.K_F3]:
             self.debug_mode = not self.debug_mode
             print(f"键盘轮询检测到 F3 - 调试模式: {self.debug_mode}")
+        if self.state == GameState.PLAYING:
+            if keys[pygame.K_1]:
+                print("键盘轮询检测到 1 (技能)")
+                self._use_skill(0)
+            if keys[pygame.K_2]:
+                print("键盘轮询检测到 2 (技能)")
+                self._use_skill(1)
+            if keys[pygame.K_3]:
+                print("键盘轮询检测到 3 (技能)")
+                self._use_skill(2)
+            if keys[pygame.K_4]:
+                print("键盘轮询检测到 4 (技能)")
+                self._use_skill(3)
+            if keys[pygame.K_5]:
+                print("键盘轮询检测到 5 (技能)")
+                self._use_skill(4)
     
     def _handle_menu_input(self, key):
         if key == pygame.K_RETURN:
@@ -1112,6 +1140,52 @@ class GameEngine:
         while self.running:
             try:
                 self.handle_events()
+                
+                # 直接在主循环中检查键盘状态
+                pygame.event.pump()
+                keys = pygame.key.get_pressed()
+                if self.state == GameState.PLAYING:
+                    self.player_vx = 0
+                    if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+                        self.player_vx = -GameConfig.PLAYER_SPEED
+                        self.facing_right = False
+                    if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+                        self.player_vx = GameConfig.PLAYER_SPEED
+                        self.facing_right = True
+                    if (keys[pygame.K_UP] or keys[pygame.K_w]) and not self.is_jumping:
+                        self.player_vy = GameConfig.JUMP_FORCE
+                        self.is_jumping = True
+                        print("玩家跳跃")
+                    if keys[pygame.K_SPACE] and not self.is_attacking:
+                        print("玩家攻击")
+                        self.is_attacking = True
+                        self.attack_timer = 30
+                        self._check_attack_collision()
+                    if keys[pygame.K_i]:
+                        print("打开背包")
+                        self.state = GameState.INVENTORY
+                    if keys[pygame.K_e]:
+                        print("与NPC对话")
+                        self._check_npc_interaction()
+                    if keys[pygame.K_ESCAPE]:
+                        print("暂停游戏")
+                        self.state = GameState.PAUSED
+                elif self.state == GameState.TUTORIAL or self.state == GameState.DIALOGUE:
+                    if keys[pygame.K_SPACE] or keys[pygame.K_RETURN]:
+                        print("推进对话")
+                        self._advance_dialogue()
+                elif self.state == GameState.PAUSED:
+                    if keys[pygame.K_ESCAPE]:
+                        print("继续游戏")
+                        self.state = GameState.PLAYING
+                elif self.state == GameState.MENU:
+                    if keys[pygame.K_RETURN]:
+                        print("开始游戏")
+                        self.initialize()
+                if keys[pygame.K_F3]:
+                    self.debug_mode = not self.debug_mode
+                    print(f"调试模式: {self.debug_mode}")
+                
                 self.update()
                 self.render()
                 self.clock.tick(GameConfig.FPS)
